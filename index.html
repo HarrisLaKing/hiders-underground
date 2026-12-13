@@ -8,16 +8,20 @@
 <style>
   html, body { margin: 0; height: 100%; background: #07070c; color: #f3f0e8;
     font-family: "Trebuchet MS", "Segoe UI", sans-serif; overflow: hidden; user-select: none; }
-  #wrap { position: relative; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
-  canvas { display: block; width: min(100vw, calc(100vh * 1.6)); height: auto; aspect-ratio: 1.6; background: #000; }
+  #wrap { position: relative; width: 100vw; height: 100vh; height: 100dvh; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; width: min(100vw, calc(var(--app-h, 100vh) * 1.6)); height: auto; aspect-ratio: 1.6; background: #000; }
   #hud { position: absolute; top: 12px; left: 0; right: 0; text-align: center; font-size: 22px;
     text-shadow: 0 2px 4px #000; pointer-events: none; }
   #warn { color: #ff7a4d; font-weight: bold; min-height: 28px; }
-  #pad { position: absolute; right: 18px; bottom: 18px; display: grid; gap: 8px;
+  #pad { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: grid; gap: 8px;
     grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(2, 64px); }
   #pad button { font-size: 30px; border-radius: 14px; border: 2px solid #ffffff55; background: #ffffff22;
     color: #fff; cursor: pointer; touch-action: manipulation; width: 64px; height: 64px; padding: 0; box-sizing: border-box; }
   #pad button:active { background: #ffffff55; }
+  #restartBtn { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
+    font-size: 18px; padding: 8px 14px; border-radius: 12px; border: 2px solid #ffffff55; background: #ffffff22;
+    color: #fff; cursor: pointer; touch-action: manipulation; }
+  #restartBtn.armed { background: #ff7a4d; border-color: #ff7a4d; }
   .screen { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
     justify-content: center; background: #000000cc; text-align: center; padding: 20px; }
   .screen.show { display: flex; }
@@ -54,7 +58,8 @@
     .screen h2 { font-size: 24px; }
     .screen p { font-size: 14px; line-height: 1.25; margin: 2px 0; }
     .screen img { max-height: 30vh; margin: 4px; }
-    .screen button { margin-top: 8px; font-size: 20px; padding: 8px 26px; }
+    .screen button { margin-top: 8px; font-size: 20px; padding: 8px 26px;
+      position: sticky; bottom: 4px; flex: none; box-shadow: 0 0 0 6px #000000aa; } /* never pushed off screen */
     .monsters { gap: 18px; }
     .monsters img { max-height: 19vh; }
     .monsters div { font-size: 12px; }
@@ -66,12 +71,27 @@
     #newBadges h3 { font-size: 18px; }
   }
   @media (max-width: 600px) { .badge { width: 160px; } .monsters img { max-height: 14vh; } }
+  /* short sideways phones: a smaller pad so both rows fit */
+  @media (max-height: 520px) {
+    #pad { grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(2, 54px); gap: 6px; }
+    #pad button { width: 54px; height: 54px; font-size: 26px; }
+    #restartBtn { font-size: 15px; padding: 6px 10px; }
+  }
+  @media (max-height: 340px) { .monsters img { max-height: 15vh; } .screen p { font-size: 13px; } }
+  /* upright phones: two badges a row and small pictures, so Play fits above the browser bar */
+  @media (orientation: portrait) and (max-width: 600px) {
+    .badges { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 360px; }
+    .badge, #newBadges .badge { width: auto; }
+    #newBadges h3 { grid-column: 1 / -1; }
+    .monsters img { max-height: 11vh; }
+  }
 </style>
 </head>
 <body>
 <div id="wrap">
   <canvas id="view" width="960" height="600"></canvas>
   <div id="hud"><div id="steps">Steps: 0</div><div id="warn"></div></div>
+  <button id="restartBtn" title="Start a new game (the treasure moves)">↻ Restart</button>
   <div id="pad">
     <button data-act="left" title="Turn left (A or ←)">⟲</button>
     <button data-act="fwd" title="Step forward (W or ↑)">⬆</button>
@@ -353,6 +373,25 @@ function play() { mode = "play"; show(null); }
 $("startBtn").onclick = () => { newGame(); play(); };
 $("retryBtn").onclick = () => { resetRun(); play(); };   // same treasure, back to the start
 $("againBtn").onclick = () => { newGame(); play(); };    // treasure moves somewhere new
+// Restart: a new game mid-play. Two taps (the first arms it for 3 seconds) so a stray tap can't wipe a run.
+let restartTimer = null;
+function disarmRestart() { clearTimeout(restartTimer); const b = $("restartBtn"); b.classList.remove("armed"); b.textContent = "↻ Restart"; }
+$("restartBtn").onclick = () => {
+  const b = $("restartBtn");
+  if (mode !== "play" || anim) return;
+  if (!b.classList.contains("armed")) {
+    b.classList.add("armed"); b.textContent = "Tap again to restart";
+    restartTimer = setTimeout(disarmRestart, 3000);
+    return;
+  }
+  disarmRestart(); newGame(); play();
+};
+// Phones count 100vh as the screen with the browser bars hidden, so the bottom (Play, the back button)
+// sat under the bars. Size the game to the height the phone really shows.
+function fitHeight() { const h = innerHeight + "px"; $("wrap").style.height = h; document.documentElement.style.setProperty("--app-h", h); }
+addEventListener("resize", fitHeight);
+addEventListener("orientationchange", () => setTimeout(fitHeight, 200));
+fitHeight();
 document.querySelectorAll("#pad button").forEach(b => b.onclick = () => act(b.dataset.act));
 addEventListener("keydown", e => {
   const m = { ArrowUp: "fwd", KeyW: "fwd", ArrowDown: "back", KeyS: "back",
