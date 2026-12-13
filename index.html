@@ -95,6 +95,7 @@
   /* upright phones: the prompt goes above the move pad */
   @media (orientation: portrait) and (max-width: 600px) {
     #prompt { max-width: none; right: 12px; bottom: 170px; }
+    #items { flex-direction: row; gap: 6px; } /* side by side, so the step line can sit under them */
     #hud { top: 58px; font-size: 18px; } /* under Back / Start over and the item buttons, not on top of them */
   }
   @media (max-width: 600px) { .badge { width: 160px; } .monsters img { max-height: 14vh; } }
@@ -232,8 +233,8 @@ const SKINS = [
   { id: "shadow",  name: "Shadow",  img: "shadow",  hands: "shadowclaw" },
 ];
 const ITEMS = {
-  invis: { tile: "I", icon: "👻", name: "Invisibility",      how: "Bukele can't see you or catch you for 10 steps." },
-  phase: { tile: "G", icon: "🫧", name: "Slip past Flicker", how: "Walk under Flicker for 10 steps and he can't grab you." },
+  invis: { tile: "I", icon: "👻", short: "Invisible", name: "Invisibility",      how: "Bukele can't see you or catch you for 10 steps." },
+  phase: { tile: "G", icon: "🫧", short: "Slip", name: "Slip past Flicker", how: "Walk under Flicker for 10 steps and he can't grab you." },
 };
 // ---------- the save: level and points come from what you've done, so nothing has to be kept in step
 const SAVE_KEY = "hiders-underground-v1";
@@ -412,7 +413,7 @@ function bump() { bumpT = performance.now(); }
 
 // a carried item, used with its button (keys 1 and 2)
 function useItem(k) {
-  if (mode !== "play" || area !== "maze" || effects[k] > 0 || saved.items[k] < 1) return;
+  if (mode !== "play" || area !== "maze" || grabT || effects[k] > 0 || saved.items[k] < 1) return; // not while Flicker has you
   saved.items[k]--; store(); effects[k] = SETTINGS.itemSteps;
   if (k === "invis") { bukele.chase = 0; bukele.lastSeen = null; } // he loses you the moment you vanish
   updateHud(k === "invis" ? "You're invisible! Bukele can't see you." : "Flicker can't grab you now.");
@@ -459,8 +460,7 @@ function drawItems() {
   [["invis", "useInvis"], ["phase", "usePhase"]].forEach(([k, id]) => {
     const b = $(id), n = saved.items[k], on = effects[k];
     b.style.display = n > 0 || on > 0 ? "" : "none";
-    b.textContent = on > 0 ? ITEMS[k].icon + " " + on + (on === 1 ? " step left" : " steps left")
-                           : ITEMS[k].icon + " Use " + ITEMS[k].name.toLowerCase() + " (" + n + ")";
+    b.textContent = on > 0 ? ITEMS[k].icon + " " + on + " left" : ITEMS[k].icon + " " + ITEMS[k].short + " (" + n + ")"; // short, so it fits a phone
     b.classList.toggle("on", on > 0); b.disabled = on > 0;
   });
 }
@@ -558,8 +558,8 @@ function twoTap(id, label, armedLabel, run) {
     disarm(); run();
   };
 }
-twoTap("backBtn", "⌂ Back", "Tap again to go back", goLobby); // leaving isn't getting caught: the streak stays
-twoTap("resetBtn", "Start over", "Tap again: clears everything", () => {
+twoTap("backBtn", "⌂ Back", "Tap again", goLobby); // leaving isn't getting caught: the streak stays
+twoTap("resetBtn", "Start over", "Tap again to clear", () => {
   saved = FRESH(); store(); drawBadges(); buildLobbyArt(); updateHud("Everything starts over: level 1, no points.");
 });
 $("useInvis").onclick = () => useItem("invis");
