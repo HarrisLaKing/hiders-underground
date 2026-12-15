@@ -13,33 +13,41 @@
   #hud { position: absolute; top: 12px; left: 0; right: 0; text-align: center; font-size: 22px;
     text-shadow: 0 2px 4px #000; pointer-events: none; }
   #warn { color: #ff7a4d; font-weight: bold; min-height: 28px; }
-  #pad { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: grid; gap: 8px;
+  #pad { position: absolute; right: 14px; bottom: 14px; display: grid; gap: 8px;
     grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(2, 64px); }
   #pad button { font-size: 30px; border-radius: 14px; border: 2px solid #ffffff55; background: #ffffff22;
     color: #fff; cursor: pointer; touch-action: manipulation; width: 64px; height: 64px; padding: 0; box-sizing: border-box; }
   #pad button:active { background: #ffffff55; }
-  .corner { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
+  .corner { position: absolute; top: 10px; left: 10px;
     font-size: 18px; padding: 8px 14px; border-radius: 12px; border: 2px solid #ffffff55; background: #ffffff22;
     color: #fff; cursor: pointer; touch-action: manipulation; }
   .corner.armed { background: #ff7a4d; border-color: #ff7a4d; }
   #resetBtn { font-size: 15px; opacity: .8; }
   /* items you carry into the maze: top right, one button each */
-  #items { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right));
+  #items { position: absolute; top: 10px; right: 10px;
     display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
   #items button { font-size: 18px; padding: 8px 14px; border-radius: 12px; border: 2px solid #9fe3ff88; background: #9fe3ff33;
     color: #fff; cursor: pointer; touch-action: manipulation; }
   #items button.on { background: #9fe3ff; color: #062030; border-color: #9fe3ff; font-weight: bold; }
   /* what you're looking at in the starting area, with its one button */
-  #prompt { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom));
-    max-width: min(560px, calc(100% - 260px)); background: #000000c0; border: 2px solid #ffd84d88; border-radius: 14px;
+  #prompt { position: absolute; left: 12px; bottom: 14px;
+    max-width: 560px; max-width: min(560px, calc(100% - 260px)); background: #000000c0; border: 2px solid #ffd84d88; border-radius: 14px;
     padding: 10px 14px; font-size: 19px; line-height: 1.3; display: none; }
   #prompt.show { display: block; }
   #prompt button { display: block; margin-top: 8px; font-size: 20px; padding: 8px 18px; border-radius: 12px; border: 0;
     background: #ffd84d; color: #2a1a00; font-weight: bold; cursor: pointer; touch-action: manipulation; }
   #prompt button:disabled { background: #777; color: #222; cursor: default; }
+  /* notched phones: keep clear of the notch, only where max() is understood (an old tablet browser
+     that knows env() but not max() would otherwise reset these and lose the plain values above) */
+  @supports (right: max(1px, 2px)) {
+    #pad { right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); }
+    .corner { top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); }
+    #items { top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
+    #prompt { left: max(12px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); }
+  }
   .row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
   #titleStats { color: #ffd84d; font-weight: bold; }
-  .screen { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
+  .screen { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: none; flex-direction: column; align-items: center;
     justify-content: center; background: #000000cc; text-align: center; padding: 20px; }
   .screen.show { display: flex; }
   .screen h1 { font-size: 54px; margin: 0 0 8px; color: #ffd84d; text-shadow: 0 4px 0 #7a4a00; }
@@ -64,12 +72,14 @@
   #newBadges h3 { width: 100%; margin: 4px 0 0; color: #ffd84d; font-size: 26px; }
   #caught img { animation: shake .25s 4; }
   @keyframes shake { 25% { transform: translateX(-12px) } 75% { transform: translateX(12px) } }
-  .screen { overflow-y: auto; justify-content: safe center; }
+  .screen { overflow-y: auto; -webkit-overflow-scrolling: touch; justify-content: flex-start; }
+  .screen > :first-child { margin-top: auto; }
+  .screen > :last-child { margin-bottom: auto; }
   .rotate { display: none; color: #ffd84d; }
   /* phones: no keyboard line on touch screens, a sideways hint when upright, compact screens */
   @media (pointer: coarse) { .keys { display: none; } }
   @media (orientation: portrait) and (max-width: 600px) { .rotate { display: block; } }
-  @media (max-height: 520px), (max-width: 600px) {
+  @media (max-height: 600px), (max-width: 600px) {
     .screen { padding: 8px; }
     .screen h1 { font-size: 30px; margin: 0 0 2px; text-shadow: 0 2px 0 #7a4a00; }
     .screen h2 { font-size: 24px; }
@@ -115,6 +125,7 @@
     #newBadges h3 { grid-column: 1 / -1; }
     .monsters img { max-height: 11vh; }
   }
+
 </style>
 </head>
 <body>
@@ -566,7 +577,13 @@ $("useInvis").onclick = () => useItem("invis");
 $("usePhase").onclick = () => useItem("phase");
 // Phones count 100vh as the screen with the browser bars hidden, so the bottom (Play, the back button)
 // sat under the bars. Size the game to the height the phone really shows.
-function fitHeight() { const h = innerHeight + "px"; $("wrap").style.height = h; document.documentElement.style.setProperty("--app-h", h); }
+function fitHeight() {
+  const h = innerHeight + "px"; $("wrap").style.height = h; document.documentElement.style.setProperty("--app-h", h);
+  // Size the maze in pixels too: an older tablet browser (Silk on the Fire 7) may not know min() or
+  // aspect-ratio, and the canvas would then draw at its full 960x600 and spill off a short screen.
+  const w = Math.min(innerWidth, innerHeight * 1.6), cv = $("view");
+  cv.style.width = w + "px"; cv.style.height = (w / 1.6) + "px";
+}
 addEventListener("resize", fitHeight);
 addEventListener("orientationchange", () => setTimeout(fitHeight, 200));
 fitHeight();
