@@ -12,6 +12,9 @@
   canvas { display: block; width: min(100vw, calc(var(--app-h, 100vh) * 1.6)); height: auto; aspect-ratio: 1.6; background: #000; }
   #hud { position: absolute; top: 12px; left: 0; right: 0; text-align: center; font-size: 22px;
     text-shadow: 0 2px 4px #000; pointer-events: none; }
+  #hud.backed #steps { display: inline-block; background: #000000b0; padding: 2px 12px; border-radius: 10px; } /* the shop's white sign is behind it */
+  body.together #hud { left: 110px; right: 150px; } /* between Leave and the scoreboard */
+  body.full #hud { display: none; } /* a full screen (title, caught, won) is up: the status line would show through */
   #warn { color: #ff7a4d; font-weight: bold; min-height: 28px; }
   #pad { position: absolute; right: 14px; bottom: 14px; display: grid; gap: 8px;
     grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(2, 64px); }
@@ -76,6 +79,20 @@
   .screen > :first-child { margin-top: auto; }
   .screen > :last-child { margin-bottom: auto; }
   .rotate { display: none; color: #ffd84d; }
+  /* Play together: the scoreboard (top right, where the item buttons are in one-player), the countdown, the name box */
+  #board { position: absolute; top: 10px; right: 10px; display: none; background: #000000b0; border: 2px solid #ffd84d88;
+    border-radius: 12px; padding: 6px 10px; font-size: 16px; line-height: 1.35; min-width: 120px; max-height: 60%; overflow: hidden; pointer-events: none; }
+  #board.show { display: block; }
+  #board b { display: block; color: #ffd84d; font-size: 14px; }
+  #board .me { color: #ffd84d; font-weight: bold; }
+  #countdown { position: absolute; left: 0; right: 0; top: 22%; text-align: center; display: none; pointer-events: none;
+    font-size: 120px; font-weight: bold; color: #ff7a4d; text-shadow: 0 0 20px #000, 0 6px 0 #5a1a00; }
+  #countdown small { display: block; font-size: 22px; color: #fff; text-shadow: 0 2px 4px #000; }
+  #countdown.show { display: block; }
+  #mpName { font-size: 24px; padding: 8px 12px; border-radius: 12px; border: 2px solid #ffd84d; width: 260px; max-width: 80%;
+    text-align: center; background: #1b1622; color: #fff; margin: 8px 0; }
+  #mpMsg { color: #ffd84d; min-height: 1.4em; }
+  .screen button.second { background: #9fe3ff; color: #062030; }
   /* phones: no keyboard line on touch screens, a sideways hint when upright, compact screens */
   @media (pointer: coarse) { .keys { display: none; } }
   @media (orientation: portrait) and (max-width: 600px) { .rotate { display: block; } }
@@ -101,12 +118,19 @@
     #prompt { font-size: 14px; padding: 6px 10px; max-width: calc(100% - 230px); }
     #prompt button { font-size: 16px; padding: 6px 14px; margin-top: 4px; }
     #items button { font-size: 14px; padding: 6px 10px; }
+    #board { font-size: 13px; padding: 4px 8px; min-width: 100px; }
+    body.together #hud { left: 100px; right: 125px; }
+    #board b { font-size: 12px; }
+    #countdown { font-size: 72px; top: 18%; }
+    #countdown small { font-size: 15px; }
+    #mpName { font-size: 18px; padding: 6px 10px; margin: 4px 0; }
   }
   /* upright phones: the prompt goes above the move pad */
   @media (orientation: portrait) and (max-width: 600px) {
     #prompt { max-width: none; right: 12px; bottom: 170px; }
     #items { flex-direction: row; gap: 6px; } /* side by side, so the step line can sit under them */
     #hud { top: 58px; font-size: 18px; } /* under Back / Start over and the item buttons, not on top of them */
+    body.together #hud { left: 10px; right: 125px; }
   }
   @media (max-width: 600px) { .badge { width: 160px; } .monsters img { max-height: 14vh; } }
   /* short sideways phones: a smaller pad so both rows fit */
@@ -117,7 +141,14 @@
     #items { gap: 4px; }
     #items button { font-size: 13px; padding: 4px 8px; }
   }
-  @media (max-height: 340px) { .monsters img { max-height: 15vh; } .screen p { font-size: 13px; } }
+  @media (max-height: 340px) { .monsters img { max-height: 12vh; } .screen p { font-size: 13px; }
+    /* short sideways phones: the four badges in one row, name only, so Play sits below them, not on them */
+    .badges { flex-wrap: nowrap; width: 100%; max-width: 640px; }
+    .badge { width: auto; flex: 1 1 0; max-width: 160px; box-sizing: border-box; white-space: nowrap; }
+    .badge .icon { display: inline; font-size: 15px; } .badge b { display: inline; }
+    .badge .how { display: none; } }
+  /* touch screens: item buttons big enough for a finger (second look, 2026-12-17: they were 27 px tall) */
+  @media (pointer: coarse) { #items button { min-height: 44px; min-width: 44px; } }
   /* upright phones: two badges a row and small pictures, so Play fits above the browser bar */
   @media (orientation: portrait) and (max-width: 600px) {
     .badges { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 360px; }
@@ -128,12 +159,15 @@
 
 </style>
 </head>
-<body>
+<body class="full">
 <div id="wrap">
   <canvas id="view" width="960" height="600"></canvas>
   <div id="hud"><div id="steps">Steps: 0</div><div id="warn"></div></div>
   <button id="backBtn" class="corner" title="Back to the starting area (the treasure moves)">⌂ Back</button>
   <button id="resetBtn" class="corner" title="Clear level, points, achievements and items">Start over</button>
+  <button id="leaveBtn" class="corner" title="Leave Play together">⌂ Leave</button>
+  <div id="board"></div>
+  <div id="countdown"></div>
   <div id="items">
     <button id="useInvis" title="Use invisibility (1)"></button>
     <button id="usePhase" title="Use slip past Flicker (2)"></button>
@@ -160,7 +194,16 @@
        Keys: <b>W / ↑</b> step, <b>S / ↓</b> back, <b>A D / ← →</b> turn, <b>E</b> buy or pick, <b>1 2</b> use an item.</span></p>
     <p class="rotate">📱 Turn your phone sideways for a bigger view.</p>
     <div class="badges" id="badges"></div>
-    <button id="startBtn">Play</button>
+    <div class="row"><button id="startBtn">Play</button><button id="togetherBtn" class="second">Play together</button></div>
+  </div>
+
+  <div class="screen" id="together">
+    <h2>Play together</h2>
+    <p>Everyone plays in the same maze. Find the treasure as many times as you can!</p>
+    <p>Type a name the others will see:</p>
+    <input id="mpName" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Your name">
+    <p id="mpMsg"></p>
+    <div class="row"><button id="mpJoin">Join</button><button id="mpCancel" class="second">Back</button></div>
   </div>
 
   <div class="screen" id="caught">
@@ -229,6 +272,7 @@ const SETTINGS = {
   hintsLevel: 5,        // the Hints door opens at this level
   powerLevel: 10,       // the Power door opens at this level
   grabMs: 900,          // how long Flicker's arms take to stretch down and grab
+  armMs: 3000,          // Back, Start over and Leave wait this long for the second tap
 };
 // ---------- achievements (four, 2026-12-13). Saved in this browser, so they stay after a reload.
 const ACHIEVEMENTS = [
@@ -324,6 +368,7 @@ function newLayout() {
 // ---------- game state
 let layout, player, bukele, steps = 0, mode = "title", anim = null, grabT = null;
 let effects = { invis: 0, phase: 0 }; // steps left on a pickup in use
+let mp = null; // Play together, while it's on (see "Play together" below)
 function resetRun() {
   pending = null;
   player = { x: START.x, y: START.y, dir: 0, rx: START.x + .5, ry: START.y + .5, ra: 0 };
@@ -387,7 +432,8 @@ function act(a) {
     if (area === "lobby" && a === "fwd" && lobbyTile(nx, ny) === "M") return enterMaze(); // straight ahead: into the maze
     bump(); return;
   }
-  if (area === "lobby") { player.x = nx; player.y = ny; animate({ move: true }, () => updateHud()); return; }
+  if (area === "lobby") { player.x = nx; player.y = ny; mpSend(); animate({ move: true }, () => updateHud()); return; }
+  if (mp) { player.x = nx; player.y = ny; steps++; mpSend(); animate({ move: true }, () => updateHud()); return; } // no monsters yet; the server has the treasure
   const invis = effects.invis > 0, phase = effects.phase > 0;
   const was = { x: player.x, y: player.y }, bWas = { x: bukele.x, y: bukele.y };
   player.x = nx; player.y = ny; steps++;
@@ -424,6 +470,7 @@ function bump() { bumpT = performance.now(); }
 
 // a carried item, used with its button (keys 1 and 2)
 function useItem(k) {
+  if (mp) return; // no items in Play together yet
   if (mode !== "play" || area !== "maze" || grabT || effects[k] > 0 || saved.items[k] < 1) return; // not while Flicker has you
   saved.items[k]--; store(); effects[k] = SETTINGS.itemSteps;
   if (k === "invis") { bukele.chase = 0; bukele.lastSeen = null; } // he loses you the moment you vanish
@@ -456,18 +503,22 @@ function startGrab() {
 
 // ---------- screens
 const $ = id => document.getElementById(id);
-function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("show", s.id === id)); }
+function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("show", s.id === id)); document.body.classList.toggle("full", !!id); }
 function updateHud(w) {
-  const st = "Level " + level() + " · ⭐ " + points();
+  const st = mp ? "Playing together" : "Level " + level() + " · ⭐ " + points();
+  $("leaveBtn").style.display = mp && area === "lobby" ? "" : "none";
+  $("board").classList.toggle("show", !!mp && mode === "play");
+  document.body.classList.toggle("together", !!mp); // the status line keeps clear of the scoreboard
+  $("hud").classList.toggle("backed", area === "lobby");
   $("steps").textContent = area === "maze" ? "Steps: " + steps + " · " + st : "Starting area · " + st;
   if (w !== undefined) $("warn").textContent = w;
   $("backBtn").style.display = area === "maze" ? "" : "none";
-  $("resetBtn").style.display = area === "lobby" ? "" : "none";
+  $("resetBtn").style.display = area === "lobby" && !mp ? "" : "none"; // Start over clears the one-player save: never in Play together
   $("titleStats").textContent = st + (points() === 1 ? " point" : " points");
   drawItems(); drawPrompt();
 }
 function drawItems() {
-  $("items").style.display = area === "maze" ? "" : "none";
+  $("items").style.display = area === "maze" && !mp ? "" : "none";
   [["invis", "useInvis"], ["phase", "usePhase"]].forEach(([k, id]) => {
     const b = $(id), n = saved.items[k], on = effects[k];
     b.style.display = n > 0 || on > 0 ? "" : "none";
@@ -482,7 +533,13 @@ function drawPrompt() {
   let text = "", btn = "", ok = true; promptAction = null;
   const t = area === "lobby" && player ? facingTile() : "";
   const itemKey = Object.keys(ITEMS).find(k => ITEMS[k].tile === t);
-  if (t === "M") text = "<b>The maze.</b> Walk forward to go in and find the treasure!";
+  const onCircle = mp && area === "lobby" && player && player.x === mp.circle.x && player.y === mp.circle.y;
+  if (onCircle) text = "<b>The reset circle!</b> When the countdown gets to 0, everyone's treasures go back to 0.";
+  else if (t === "M") text = mp ? "<b>The maze.</b> Walk forward to go in. Find the treasure before the others do!"
+                                : "<b>The maze.</b> Walk forward to go in and find the treasure!";
+  else if (mp && (itemKey || /^[0-6]$/.test(t))) // the shop and the characters only change the one-player save
+    text = itemKey ? "<b>The shop</b> isn't open in Play together yet. Buy things in the one-player game."
+                   : "<b>Characters.</b> Pick yours in the one-player game. You play together as that one.";
   else if (t === "H" || t === "P") {
     const need = t === "H" ? SETTINGS.hintsLevel : SETTINGS.powerLevel, name = t === "H" ? "Hints" : "Power";
     text = level() >= need ? `<b>${name}</b>: you reached level ${need}! What's inside is still being decided.`
@@ -543,7 +600,7 @@ function badgeEl(a, isNew) {
   const d = document.createElement("div");
   d.className = "badge" + (saved.got[a.id] ? " got" : "") + (isNew ? " new" : "");
   d.dataset.id = a.id;
-  d.innerHTML = `<div class="icon">${a.icon}</div><b>${a.name}</b>${a.how}`;
+  d.innerHTML = `<div class="icon">${a.icon}</div><b>${a.name}</b><span class="how">${a.how}</span>`;
   return d;
 }
 function drawBadges() {
@@ -552,8 +609,8 @@ function drawBadges() {
 }
 drawBadges();
 function play() { area = "maze"; mode = "play"; show(null); updateHud(); }                 // into the maze as it stands
-function enterMaze() { area = "maze"; resetRun(); mode = "play"; show(null); updateHud(""); } // from the maze door
-function goLobby() { newGame(); placeInLobby(); buildLobbyArt(); mode = "play"; show(null); updateHud(""); } // the treasure moves
+function enterMaze() { area = "maze"; resetRun(); mode = "play"; show(null); mpSend(); updateHud(""); } // from the maze door
+function goLobby() { newGame(); placeInLobby(); buildLobbyArt(); mode = "play"; show(null); mpSend(); updateHud(""); } // the treasure moves
 $("startBtn").onclick = goLobby;
 $("retryBtn").onclick = () => { resetRun(); play(); };   // same treasure, back to the start of the maze
 $("againBtn").onclick = () => { newGame(); play(); };    // straight into a new maze; the treasure moves
@@ -565,7 +622,7 @@ function twoTap(id, label, armedLabel, run) {
   b.textContent = label;
   b.onclick = () => {
     if (mode !== "play" || anim) return;
-    if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = armedLabel; t = setTimeout(disarm, 3000); return; }
+    if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = armedLabel; t = setTimeout(disarm, SETTINGS.armMs); return; }
     disarm(); run();
   };
 }
@@ -589,6 +646,7 @@ addEventListener("orientationchange", () => setTimeout(fitHeight, 200));
 fitHeight();
 document.querySelectorAll("#pad button").forEach(b => b.onclick = () => act(b.dataset.act));
 addEventListener("keydown", e => {
+  if (e.target && e.target.tagName === "INPUT") { if (e.code === "Enter" || e.code === "NumpadEnter") $("mpJoin").click(); return; } // typing a name
   const m = { ArrowUp: "fwd", KeyW: "fwd", ArrowDown: "back", KeyS: "back",
               ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" }[e.code];
   if (m) { e.preventDefault(); act(m); }
@@ -599,6 +657,158 @@ addEventListener("keydown", e => {
     e.preventDefault(); const b = document.querySelector(".screen.show button"); b && b.click();
   }
 });
+
+// ---------- Play together (CRAWLER-R5, 2026-12-17): everyone in one maze, through a small server on the mini.
+// The server keeps the treasure, everyone's treasure count and the reset circle. This page never writes the
+// one-player save while playing together: no Buy, no character pick, no Start over, no items, no win screen.
+// Kept to old-browser JavaScript (no ?. or ??), so the Fire's Silk still runs the whole page.
+// The server's address. None is built in until King OKs putting the mini's address in this public page
+// (OWED-BY-KING, 2026-12-17); until then Play together shows only with ?server=<address> on the link.
+const MP_SERVER = (new URLSearchParams(location.search).get("server") || "").replace(/\/$/, "");
+const MP_NAME_KEY = "hiders-underground-name"; // only the name typed last time
+const MP_COLORS = ["#ffd84d", "#9fe3ff", "#ff9ad5", "#a6f08a", "#ffb35c", "#c9a6ff", "#ff7a7a", "#7af0e0"];
+// mp (declared with the game state): { es, id, you, joined, players: Map pid -> player, treasure, circle, countdownEnd, seq }
+function mpId() { // one per tab, so a page that reconnects (a phone waking up) keeps its count
+  let id = null;
+  try { id = sessionStorage.getItem("hiders-together-id"); } catch (e) { /* private window */ }
+  if (!id || !/^[A-Za-z0-9]{16,40}$/.test(id)) {
+    const a = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"; id = "";
+    const r = new Uint32Array(24); crypto.getRandomValues(r); r.forEach(n => { id += a[n % a.length]; });
+    try { sessionStorage.setItem("hiders-together-id", id); } catch (e) { /* this visit only */ }
+  }
+  return id;
+}
+const mpCleanName = s => { s = String(s || "").replace(/\s+/g, " ").trim(); return /^[A-Za-z0-9 _-]{1,12}$/.test(s) ? s : null; };
+function mpSend() { // where you are now; the server decides if that's the treasure
+  if (!mp || !mp.joined) return;
+  mp.seq++;
+  fetch(MP_SERVER + "/move", { method: "POST", headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify({ id: mp.id, seq: mp.seq, area: area, x: player.x, y: player.y }) }).catch(() => {});
+}
+function openTogether() {
+  mode = "menu"; show("together");
+  let n = ""; try { n = localStorage.getItem(MP_NAME_KEY) || ""; } catch (e) { /* none */ }
+  $("mpName").value = n; $("mpMsg").textContent = ""; $("mpJoin").disabled = false;
+  setTimeout(() => $("mpName").focus(), 50);
+}
+function mpJoin() {
+  if (mp) return;
+  const name = mpCleanName($("mpName").value);
+  if (!name) { $("mpMsg").textContent = "Use letters and numbers, up to 12."; return; }
+  if (!window.EventSource) { $("mpMsg").textContent = "This browser can't play together. Try another one."; return; }
+  try { localStorage.setItem(MP_NAME_KEY, name); } catch (e) { /* fine */ }
+  $("mpMsg").textContent = "Joining…"; $("mpJoin").disabled = true;
+  const id = mpId();
+  const es = new EventSource(MP_SERVER + "/events?id=" + id + "&name=" + encodeURIComponent(name) + "&skin=" + encodeURIComponent(saved.skin));
+  mp = { es: es, id: id, you: 0, joined: false, players: new Map(), treasure: null, circle: { x: 6, y: 2 }, countdownEnd: 0, seq: Date.now() };
+  const me = mp, slow = setTimeout(() => { if (mp === me && !me.joined) mpFail("Can't reach the game. Is the mini on? Try again in a minute."); }, 10000);
+  es.addEventListener("state", ev => {
+    if (mp !== me) return;
+    const d = JSON.parse(ev.data);
+    if (!me.joined) { clearTimeout(slow); me.joined = true; me.you = d.you; mpStart(); }
+    else if (d.you !== me.you) me.you = d.you;
+    const seen = new Set();
+    d.players.forEach(o => {
+      seen.add(o.pid);
+      const old = me.players.get(o.pid);
+      const snap = !old || old.area !== o.area || Math.abs(old.x - o.x) + Math.abs(old.y - o.y) > 1;
+      me.players.set(o.pid, { pid: o.pid, name: o.name, skin: o.skin, area: o.area, x: o.x, y: o.y, score: o.score,
+                              rx: snap ? o.x + .5 : old.rx, ry: snap ? o.y + .5 : old.ry });
+    });
+    [...me.players.keys()].forEach(k => { if (!seen.has(k)) me.players.delete(k); });
+    me.treasure = d.treasure; me.circle = d.circle;
+    if (!(d.countdown > 0)) me.countdownEnd = 0; // also clears it if this page missed the "reset"
+    else if (!me.countdownEnd) me.countdownEnd = performance.now() + d.countdown;
+    if (me.lost) { me.lost = false; mpSend(); updateHud(""); } // back after a drop: tell the server where you are
+    drawBoard(); updateHud();
+  });
+  es.addEventListener("found", ev => {
+    if (mp !== me) return;
+    const d = JSON.parse(ev.data);
+    updateHud(d.pid === me.you ? "You found the treasure! Now it's hiding somewhere new." : d.name + " found the treasure! It moved.");
+  });
+  es.addEventListener("reset", () => {
+    if (mp !== me) return;
+    me.countdownEnd = 0; updateHud("0! Everyone's treasures are back to 0.");
+  });
+  es.addEventListener("refused", ev => {
+    if (mp !== me) return;
+    const why = JSON.parse(ev.data).why;
+    mpFail(why === "taken" ? "Someone is using that name. Try another one."
+         : why === "full" ? "The game is full right now. Try again later."
+         : "Use letters and numbers, up to 12.");
+  });
+  es.onerror = () => { // the browser tries again by itself every 2 seconds
+    if (mp !== me || !me.joined) return;
+    me.lost = true; updateHud("Lost the connection. Trying again…");
+  };
+}
+function mpFail(msg) { // still on the name screen
+  if (mp) { mp.es.close(); mp = null; }
+  $("mpMsg").textContent = msg; $("mpJoin").disabled = false;
+}
+function mpStart() { // in: the starting area, with the others
+  $("mpName").blur(); // or the arrow keys would still go to the name box
+  newGame(); placeInLobby(); buildLobbyArt(); mode = "play"; show(null); mpSend(); updateHud("You're in! Walk into the maze and find the treasure.");
+}
+function mpLeave() {
+  if (mp) mp.es.close();
+  mp = null; area = "lobby"; mode = "title"; show("title"); $("countdown").classList.remove("show"); updateHud("");
+}
+function drawBoard() {
+  const box = $("board"); box.textContent = "";
+  const h = document.createElement("b"); h.textContent = "Treasures"; box.appendChild(h);
+  [...mp.players.values()].sort((a, b) => b.score - a.score || a.pid - b.pid).forEach(o => {
+    const row = document.createElement("div");
+    row.textContent = o.name + ": " + o.score; // names only ever go in as text
+    if (o.pid === mp.you) row.className = "me";
+    else row.style.color = MP_COLORS[o.pid % MP_COLORS.length];
+    box.appendChild(row);
+  });
+}
+function mpTick() { // every frame: slide the others toward their squares, and run the countdown
+  mp.players.forEach(o => { o.rx += (o.x + .5 - o.rx) * 0.2; o.ry += (o.y + .5 - o.ry) * 0.2; });
+  const cd = $("countdown"), left = mp.countdownEnd ? mp.countdownEnd - performance.now() : 0;
+  if (left > 0) {
+    const n = String(Math.ceil(left / 1000));
+    if (cd.dataset.n !== n) { cd.dataset.n = n; cd.innerHTML = n + "<small>Everyone's treasures go back to 0</small>"; }
+    cd.classList.add("show");
+  } else if (cd.classList.contains("show")) { cd.classList.remove("show"); cd.dataset.n = ""; }
+}
+function mpThings(lobby) { // what's drawn in the view while playing together
+  const here = lobby ? "lobby" : "maze", list = [];
+  if (lobby) list.push({ kind: "circle", x: mp.circle.x + .5, y: mp.circle.y + .5 });
+  else if (mp.treasure) list.push({ kind: "chest", x: mp.treasure.x + .5, y: mp.treasure.y + .5 });
+  mp.players.forEach(o => { if (o.pid !== mp.you && o.area === here) list.push({ kind: "player", x: o.rx, y: o.ry, o: o }); });
+  return list;
+}
+function drawPlayer(t, cx, horizon, wallH, L) { // another kid: their character, with their name above
+  const sk = t.o.skin === "shadow" ? SPR.shadow : t.o.skin === "flicker" ? SPR.flickerUp : SPR.hider;
+  const h = wallH * 0.7, top = horizon + wallH / 2 - h;
+  drawSprite(sk, cx, top, h, t.ty, Math.min(1, L * 1.6 + 0.25));
+  const col = Math.round(cx);
+  if (col < 0 || col >= VW || zbuf[col] < t.ty) return; // behind a wall
+  const size = Math.max(14, Math.min(44, wallH * 0.12));
+  ctx.font = `bold ${size}px "Trebuchet MS", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+  ctx.lineWidth = Math.max(3, size / 5); ctx.strokeStyle = "#000"; ctx.strokeText(t.o.name, cx, top - 4);
+  ctx.fillStyle = MP_COLORS[t.o.pid % MP_COLORS.length]; ctx.fillText(t.o.name, cx, top - 4);
+}
+function drawCircle(cx, floorY, wallH, depth, now) { // the glowing reset circle on the floor
+  const col = Math.round(cx);
+  if (col < 0 || col >= VW || zbuf[col] < depth) return;
+  const w = wallH * 0.85, h = wallH * 0.2, pulse = 0.75 + 0.25 * Math.sin(now / 220), hot = !!mp.countdownEnd;
+  const g = ctx.createRadialGradient(cx, floorY - h * 0.6, 0, cx, floorY - h * 0.6, w * 0.6);
+  g.addColorStop(0, hot ? `rgba(255,140,60,${0.9 * pulse})` : `rgba(120,255,200,${0.8 * pulse})`); g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, floorY - h * 0.6, w / 2, h / 2, 0, 0, 7); ctx.fill();
+  ctx.lineWidth = Math.max(2, wallH / 60); ctx.strokeStyle = hot ? "#ffb35c" : "#b8ffe4"; ctx.stroke();
+  ctx.restore();
+}
+$("togetherBtn").onclick = openTogether;
+if (!MP_SERVER) $("togetherBtn").style.display = "none";
+$("mpJoin").onclick = mpJoin;
+$("mpCancel").onclick = () => { if (mp) mpFail(""); mode = "title"; show("title"); };
+twoTap("leaveBtn", "⌂ Leave", "Tap again to leave", mpLeave);
 
 // ---------- art: the kid-drawn monsters and characters, plus walls, doors, a chest and pickups drawn here
 const IMG = {};
@@ -749,10 +959,10 @@ function render(now) {
   }
 
   // things in the maze, far ones first
-  const things = lobby ? [] : [{ kind: "chest", x: layout.treasure.x + .5, y: layout.treasure.y + .5 },
+  const things = mp ? mpThings(lobby) : lobby ? [] : [{ kind: "chest", x: layout.treasure.x + .5, y: layout.treasure.y + .5 },
                   { kind: "bukele", x: bukele.rx, y: bukele.ry },
                   ...layout.flickers.map((f, i) => ({ kind: "flicker", x: f.x + .5, y: f.y + .5, i }))];
-  if (!lobby && layout.pickup) things.push({ kind: "pickup", x: layout.pickup.x + .5, y: layout.pickup.y + .5, what: layout.pickup.kind });
+  if (!mp && !lobby && layout.pickup) things.push({ kind: "pickup", x: layout.pickup.x + .5, y: layout.pickup.y + .5, what: layout.pickup.kind });
   const inv = 1 / (plx * dy - dx * ply);
   things.forEach(t => {
     const ox = t.x - px, oy = t.y - py;
@@ -765,6 +975,8 @@ function render(now) {
     if (t.kind === "pickup") drawSprite(SPR[t.what], sxc, horizon + wallH * (0.08 + 0.03 * Math.sin(now / 250)), wallH * 0.3, t.ty, Math.min(1, L * 1.8 + 0.3));
     if (t.kind === "bukele") drawSprite(SPR.bukele, sxc, horizon + wallH / 2 - wallH * 0.82, wallH * 0.82, t.ty, L);
     if (t.kind === "flicker") drawFlicker(t, sxc, wallH, horizon, now, L);
+    if (t.kind === "circle") drawCircle(sxc, horizon + wallH / 2, wallH, t.ty, now);
+    if (t.kind === "player") drawPlayer(t, sxc, horizon, wallH, L);
   });
 
   // your hands at the bottom of the screen: Hider's pink claws, Flicker's red ones, or the shadow claw
@@ -782,7 +994,7 @@ function render(now) {
     r.addColorStop(0, "rgba(160,230,255,0)"); r.addColorStop(1, "rgba(160,230,255,0.28)");
     ctx.fillStyle = r; ctx.fillRect(0, 0, VW, VH);
   }
-  if (!lobby && bukele.chase > 0 && mode === "play") { // red edge when Bukele is after you
+  if (!mp && !lobby && bukele.chase > 0 && mode === "play") { // red edge when Bukele is after you
     const r = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.3, VW / 2, VH / 2, VW * 0.65);
     r.addColorStop(0, "rgba(255,0,0,0)"); r.addColorStop(1, `rgba(255,0,0,${0.35 + 0.1 * Math.sin(now / 120)})`);
     ctx.fillStyle = r; ctx.fillRect(0, 0, VW, VH);
@@ -845,17 +1057,21 @@ function drawFlicker(t, cx, wallH, horizon, now, L) {
   drawSprite(off ? SPR.bulb.map((_, i, a) => a[Math.min(i, 3)]) : SPR.bulb, headX, by, bh, t.ty, 1);
 }
 
-function frame(now) { if (anim) anim(now); if (layout && player) render(now); requestAnimationFrame(frame); }
+function frame(now) { if (anim) anim(now); if (mp) mpTick(); if (layout && player) render(now); requestAnimationFrame(frame); }
 
 Promise.all(["flicker", "bukele", "bulb", "claw", "hider", "shadow", "shadowclaw", "flickerclaw"].map(loadImg)).then(() => {
   SPR = { flicker: shades(IMG.flicker), bukele: shades(IMG.bukele), bulb: shades(IMG.bulb), chest: shades(CHEST),
-          invis: shades(PICKUP.invis), phase: shades(PICKUP.phase) };
+          invis: shades(PICKUP.invis), phase: shades(PICKUP.phase),
+          hider: shades(IMG.hider), shadow: shades(IMG.shadow), // the other players in Play together
+          flickerUp: shades(canvasOf(IMG.flicker.width, IMG.flicker.height, g => { g.translate(IMG.flicker.width, IMG.flicker.height); g.rotate(Math.PI); g.drawImage(IMG.flicker, 0, 0); })) };
   newGame(); placeInLobby(); buildLobbyArt(); updateHud("");
   requestAnimationFrame(frame);
 });
 
 // for the browser test
-window.game = { act, useItem, newGame, resetRun, bfs, MAP, START, LSTART, SETTINGS, play, goLobby,
+window.game = { act, useItem, newGame, resetRun, bfs, MAP, LOBBY, START, LSTART, SETTINGS, play, goLobby,
+                get mp() { return mp && { you: mp.you, joined: mp.joined, treasure: mp.treasure, circle: mp.circle, counting: !!mp.countdownEnd,
+                                         players: [...mp.players.values()].map(o => ({ pid: o.pid, name: o.name, area: o.area, x: o.x, y: o.y, score: o.score })) }; },
                 get busy() { return !!anim || !!pending; },
                 get state() { return { mode, area, player: { ...player }, bukele: { ...bukele }, layout, steps, effects: { ...effects },
                                        points: points(), level: level(), prompt: $("prompt").classList.contains("show") ? $("promptText").textContent : "" }; },
